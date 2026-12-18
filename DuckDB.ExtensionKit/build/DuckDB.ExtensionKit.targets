@@ -1,0 +1,131 @@
+<Project>
+
+  <!--
+    Imported into every project that references the DuckDB.ExtensionKit package (NuGet imports build/<PackageId>.targets
+    after the project's own content, so a value the project sets wins over a default here). In this repository the
+    example and test extensions import it by path.
+
+    After `dotnet publish -r <rid>` with Native AOT, it turns the native library into <ExtensionName>.duckdb_extension
+    by appending the metadata footer that DuckDB checks when it loads an extension.
+  -->
+
+  <!-- The unstable C API: the extension is tied to the exact DuckDB version it names in DuckDBVersion. -->
+  <PropertyGroup Condition="'$(UseUnstableApi)' == 'true'">
+    <AbiType Condition="'$(AbiType)' == ''">C_STRUCT_UNSTABLE</AbiType>
+    <NoWarn>$(NoWarn);DUCKDBExtensionKit001</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <ExtensionName Condition="'$(ExtensionName)' == ''">$(AssemblyName.ToLowerInvariant())</ExtensionName>
+    <ExtensionVersion Condition="'$(ExtensionVersion)' == ''">v0.0.1</ExtensionVersion>
+    <!-- For the C_STRUCT ABI this is the lowest DuckDB version whose C API the extension needs. -->
+    <DuckDBVersion Condition="'$(DuckDBVersion)' == '' and '$(UseUnstableApi)' != 'true'">v1.2.0</DuckDBVersion>
+    <AbiType Condition="'$(AbiType)' == ''">C_STRUCT</AbiType>
+  </PropertyGroup>
+
+  <Target Name="_CheckDuckDBExtensionVersion" BeforeTargets="CoreCompile"
+          Condition="'$(UseUnstableApi)' == 'true' and '$(DuckDBVersion)' == ''">
+    <Error Text="With UseUnstableApi, set DuckDBVersion to the exact DuckDB version the extension is for, for example v1.4.3." />
+  </Target>
+
+  <PropertyGroup Condition="'$(DuckDBPlatform)' == ''">
+    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'win-x64'">windows_amd64</DuckDBPlatform>
+    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'win-arm64'">windows_arm64</DuckDBPlatform>
+    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'linux-x64'">linux_amd64</DuckDBPlatform>
+    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'linux-arm64'">linux_arm64</DuckDBPlatform>
+    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'osx-x64'">osx_amd64</DuckDBPlatform>
+    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'osx-arm64'">osx_arm64</DuckDBPlatform>
+  </PropertyGroup>
+
+  <!--
+    Writes the library followed by the footer: a 22-byte start marker, eight 32-byte fields that are NUL-padded ASCII
+    (from the last to the first: three unused, the ABI type, the extension version, the DuckDB version, the platform,
+    and "4", which marks a DuckDB extension), and 256 zero bytes where a signature would go.
+  -->
+  <UsingTask TaskName="AppendDuckDBExtensionMetadata"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <LibraryFile ParameterType="System.String" Required="true" />
+      <OutputFile ParameterType="System.String" Required="true" />
+      <Platform ParameterType="System.String" Required="true" />
+      <DuckDBVersion ParameterType="System.String" Required="true" />
+      <ExtensionVersion ParameterType="System.String" Required="true" />
+      <AbiType ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var fields = new[] { "", "", "", AbiType, ExtensionVersion, DuckDBVersion, Platform, "4" };
+        var names = new[] { "", "", "", "AbiType", "ExtensionVersion", "DuckDBVersion", "DuckDBPlatform", "" };
+
+        for (var i = 0; i < fields.Length; i++)
+        {
+            if (Encoding.ASCII.GetByteCount(fields[i]) > 32 || Encoding.UTF8.GetByteCount(fields[i]) != fields[i].Length)
+            {
+                Log.LogError("{0} '{1}' must be at most 32 ASCII characters.", names[i], fields[i]);
+            }
+        }
+
+        if (!Log.HasLoggedErrors)
+        {
+            var temporaryFile = OutputFile + ".tmp";
+            File.Copy(LibraryFile, temporaryFile, true);
+
+            using (var stream = new FileStream(temporaryFile, FileMode.Append, FileAccess.Write))
+            {
+                var start = new byte[] { 0, 147, 4, 16 };
+                stream.Write(start, 0, start.Length);
+                var name = Encoding.ASCII.GetBytes("duckdb_signature");
+                stream.Write(name, 0, name.Length);
+                stream.WriteByte(128);
+                stream.WriteByte(4);
+
+                foreach (var field in fields)
+                {
+                    var padded = new byte[32];
+                    Encoding.ASCII.GetBytes(field, 0, field.Length, padded, 0);
+                    stream.Write(padded, 0, padded.Length);
+                }
+
+                stream.Write(new byte[256], 0, 256);
+            }
+
+            if (File.Exists(OutputFile))
+            {
+                File.Delete(OutputFile);
+            }
+            File.Move(temporaryFile, OutputFile);
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="PackageDuckDBExtension" AfterTargets="Publish" Condition="'$(PublishAot)' == 'true'">
+    <Error Condition="'$(RuntimeIdentifier)' == ''"
+           Text="Publish a DuckDB extension for one platform, for example: dotnet publish -c Release -r linux-x64" />
+    <Error Condition="'$(DuckDBPlatform)' == ''"
+           Text="No DuckDB platform is known for RuntimeIdentifier '$(RuntimeIdentifier)'. Set DuckDBPlatform in the project." />
+
+    <PropertyGroup>
+      <_DuckDBNativeLibraryExtension Condition="$(RuntimeIdentifier.StartsWith('win'))">.dll</_DuckDBNativeLibraryExtension>
+      <_DuckDBNativeLibraryExtension Condition="$(RuntimeIdentifier.StartsWith('linux'))">.so</_DuckDBNativeLibraryExtension>
+      <_DuckDBNativeLibraryExtension Condition="$(RuntimeIdentifier.StartsWith('osx'))">.dylib</_DuckDBNativeLibraryExtension>
+      <_DuckDBNativeLibrary>$([System.IO.Path]::Combine('$(PublishDir)', '$(TargetName)$(_DuckDBNativeLibraryExtension)'))</_DuckDBNativeLibrary>
+      <_DuckDBExtensionFile>$([System.IO.Path]::Combine('$(PublishDir)', '$(ExtensionName).duckdb_extension'))</_DuckDBExtensionFile>
+    </PropertyGroup>
+
+    <AppendDuckDBExtensionMetadata LibraryFile="$(_DuckDBNativeLibrary)"
+                                   OutputFile="$(_DuckDBExtensionFile)"
+                                   Platform="$(DuckDBPlatform)"
+                                   DuckDBVersion="$(DuckDBVersion)"
+                                   ExtensionVersion="$(ExtensionVersion)"
+                                   AbiType="$(AbiType)" />
+
+    <Message Importance="High"
+             Text="Created $(_DuckDBExtensionFile) ($(AbiType), $(DuckDBVersion), $(DuckDBPlatform))" />
+  </Target>
+
+</Project>

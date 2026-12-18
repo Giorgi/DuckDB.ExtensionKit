@@ -4,9 +4,11 @@ Build native DuckDB extensions using C# and [.NET AOT compilation](https://learn
 
 ## Getting Started
 
-Clone with submodules. The build needs both: `external/DuckDB.NET` holds the vector readers and writers that
-ExtensionKit compiles (see [Code Shared with DuckDB.NET](#code-shared-with-duckdbnet)), and
-`DuckDB.JWT/extension-ci-tools` holds the extension packaging script.
+To build an extension, reference the [DuckDB.ExtensionKit](https://www.nuget.org/packages/DuckDB.ExtensionKit)
+package (see [Building an Extension](#building-an-extension)).
+
+To build this repository, clone it with its submodule: `external/DuckDB.NET` holds the vector readers and writers
+that ExtensionKit compiles (see [Code Shared with DuckDB.NET](#code-shared-with-duckdbnet)).
 
 ```bash
 git clone --recurse-submodules https://github.com/Giorgi/DuckDB.ExtensionKit.git
@@ -22,7 +24,7 @@ git submodule update --init --recursive
 
 | Project | Description |
 |---------|-------------|
-| **DuckDB.ExtensionKit** | Core runtime library with DuckDB C API bindings, type-safe function registration, and vector data readers/writers |
+| **DuckDB.ExtensionKit** | Core runtime library with DuckDB C API bindings, type-safe function registration, and vector data readers/writers. Published as the DuckDB.ExtensionKit package, which also holds the source generator and the build step that makes the `.duckdb_extension` file |
 | **DuckDB.ExtensionKit.Generators** | Source generator that auto-generates the native entry point boilerplate |
 | **DuckDB.JWT** | Example extension implementing JWT functions (validates tokens, extracts claims) |
 
@@ -30,34 +32,50 @@ git submodule update --init --recursive
 
 ### 1. Create a project
 
-Reference the toolkit packages and configure your extension name:
+Create a class library, reference the package and configure your extension name:
+
+```bash
+dotnet new classlib -n MyExtension
+dotnet add MyExtension package DuckDB.ExtensionKit
+```
 
 ```xml
 <PropertyGroup>
-  <ExtensionName>myextension</ExtensionName>
-  <DuckDBVersion>v1.2.0</DuckDBVersion>
+  <TargetFramework>net10.0</TargetFramework>
+  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   <PublishAot>true</PublishAot>
+  <ExtensionName>myextension</ExtensionName>
 </PropertyGroup>
-
-<ItemGroup>
-  <ProjectReference Include="..\DuckDB.ExtensionKit\DuckDB.ExtensionKit.csproj" />
-  <ProjectReference Include="..\DuckDB.ExtensionKit.Generators\DuckDB.ExtensionKit.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-</ItemGroup>
 ```
+
+The package holds the source generator, so no analyzer reference is needed. These properties have defaults:
+
+| Property | Default | Meaning |
+|----------|---------|---------|
+| `ExtensionName` | the assembly name, in lower case | The name used in `LOAD` and in the entry point `<name>_init_c_api` |
+| `ExtensionVersion` | `v0.0.1` | The version written into the extension's metadata |
+| `DuckDBVersion` | `v1.2.0` | The lowest DuckDB version whose C API the extension needs (with `C_STRUCT_UNSTABLE`, the exact DuckDB version) |
+| `AbiType` | `C_STRUCT` | `C_STRUCT`, or `C_STRUCT_UNSTABLE` for the [unstable API](#unstable-api) |
 
 ### 2. Define your extension
 
 Create a partial class with the `[DuckDBExtension]` attribute and implement `RegisterFunctions`:
 
 ```csharp
+using DuckDB.ExtensionKit;
+using DuckDB.ExtensionKit.Native;
+using DuckDB.ExtensionKit.ScalarFunctions;
+using DuckDB.ExtensionKit.TableFunctions;
+
 [DuckDBExtension]
 public static partial class MyExtension
 {
     private static void RegisterFunctions(DuckDBConnection connection)
     {
-        // Register a scalar function
+        // Register a scalar function. Give the lambda's parameter a type: an untyped one also fits the
+        // overload for functions that take any number of arguments (Func<T[], TResult>).
         connection.RegisterScalarFunction<string, int>("string_length",
-            value => value?.Length ?? 0);
+            (string? value) => value?.Length ?? 0);
 
         // Register a table function with expression-based projection
         connection.RegisterTableFunction("get_items",
@@ -97,7 +115,9 @@ See the **DuckDB.JWT** project in this repo for a complete example with scalar a
 dotnet publish -c Release -r win-x64   # or linux-x64, osx-arm64, etc.
 ```
 
-This also runs a post-publish Python script (`append_extension_metadata.py`) that appends DuckDB extension metadata to the native binary. This metadata is required for DuckDB to recognize and load the file as a valid extension.
+After the publish, a build step from the package appends DuckDB's extension metadata (platform, DuckDB version,
+extension version and ABI type) to the native library. DuckDB checks this metadata before it loads a file as an
+extension.
 
 The output is a `.duckdb_extension` file ready to load into DuckDB.
 
@@ -148,10 +168,11 @@ To use DuckDB's [unstable Extension C API functions](https://github.com/duckdb/e
 ```xml
 <PropertyGroup>
   <UseUnstableApi>true</UseUnstableApi>
+  <DuckDBVersion>v1.4.3</DuckDBVersion>
 </PropertyGroup>
 ```
 
-This changes the ABI type to `C_STRUCT_UNSTABLE` and suppresses the experimental warnings on unstable API functions. Note that using the unstable API pins your extension to the exact DuckDB version.
+This changes the ABI type to `C_STRUCT_UNSTABLE` and suppresses the experimental warnings on unstable API functions. Note that using the unstable API pins your extension to the exact DuckDB version, so `DuckDBVersion` must name it.
 
 ## How It Works
 

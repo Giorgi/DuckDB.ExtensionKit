@@ -8,8 +8,22 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
     <IsAotCompatible>True</IsAotCompatible>
     <PublishAot>true</PublishAot>
-    <!-- Ensures the generator DLL is copied to output for transitive reference -->
-    <GetTargetPathDependsOn>$(GetTargetPathDependsOn);IncludeGeneratorFiles</GetTargetPathDependsOn>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Package">
+    <PackageId>DuckDB.ExtensionKit</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Giorgi Dalakishvili</Authors>
+    <Description>Build native DuckDB extensions in C# with Native AOT: register scalar and table functions, and get the extension entry point and the .duckdb_extension file from dotnet publish.</Description>
+    <PackageTags>duckdb;extension;native-aot;aot;sql</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/Giorgi/DuckDB.ExtensionKit</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Giorgi/DuckDB.ExtensionKit</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
   <!--
@@ -88,19 +102,25 @@
     <Using Include="DuckDB.ExtensionKit.TableFunctions" />
   </ItemGroup>
 
+  <!--
+    The source generator ships inside this package (analyzers/dotnet/cs) rather than as a package of its own, so
+    PrivateAssets keeps it from being listed as a dependency.
+  -->
   <ItemGroup>
     <ProjectReference Include="..\DuckDB.ExtensionKit.Generators\DuckDB.ExtensionKit.Generators.csproj"
                       OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false" />
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+    <None Include="..\DuckDB.ExtensionKit.Generators\bin\$(Configuration)\netstandard2.0\DuckDB.ExtensionKit.Generators.dll"
+          Pack="true"
+          PackagePath="analyzers/dotnet/cs"
+          Visible="false" />
   </ItemGroup>
 
-  <Target Name="IncludeGeneratorFiles">
-    <ItemGroup>
-      <None Include="$(OutputPath)..\netstandard2.0\DuckDB.ExtensionKit.Generators.dll"
-            Pack="true"
-            PackagePath="analyzers/dotnet/cs"
-            Visible="false" />
-    </ItemGroup>
-  </Target>
+  <!-- build/: the props and targets NuGet imports into an extension project. -->
+  <ItemGroup>
+    <None Include="build\DuckDB.ExtensionKit.props;build\DuckDB.ExtensionKit.targets" Pack="true" PackagePath="build" />
+    <None Include="..\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
 
 </Project>

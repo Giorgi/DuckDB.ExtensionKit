@@ -1,0 +1,14 @@
+<Project>
+
+  <!--
+    Imported into every project that references the DuckDB.ExtensionKit package (NuGet imports build/<PackageId>.props
+    before the project's own content). In this repository the example and test extensions import it by path.
+  -->
+
+  <!-- The source generator reads these to name the entry point (<ExtensionName>_init_c_api) and check the version. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="ExtensionName" />
+    <CompilerVisibleProperty Include="DuckDBVersion" />
+  </ItemGroup>
+
+</Project>

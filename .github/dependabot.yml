@@ -1,7 +1,7 @@
 # Moves the external/DuckDB.NET submodule to the newest commit of DuckDB.NET's develop branch (the branch set in
 # .gitmodules), so that ExtensionKit takes DuckDB.NET's reader and writer changes as they land. The update PR runs
 # the build, the Native AOT publish and the tests, which is where a change in DuckDB.NET that breaks the extension
-# shows up. extension-ci-tools is not updated: it follows DuckDB releases.
+# shows up.
 version: 2
 updates:
   - package-ecosystem: gitsubmodule
