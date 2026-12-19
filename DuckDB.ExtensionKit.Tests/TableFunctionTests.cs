@@ -91,6 +91,51 @@ public class TableFunctionTests(ExtensionFixture fixture) : ExtensionTestBase(fi
         await Assert.That(Scalar($"SELECT value FROM instant_of({literal})")).IsEqualTo(expected);
     }
 
+    // A value of every value type that an argument or a column can have.
+    public static IEnumerable<(string Type, string Literal)> ValueTypes() =>
+    [
+        ("bool", "true"),
+        ("sbyte", "(-5)::TINYINT"),
+        ("short", "(-300)::SMALLINT"),
+        ("int", "(-70000)::INTEGER"),
+        ("long", "(-5000000000)::BIGINT"),
+        ("byte", "200::UTINYINT"),
+        ("ushort", "60000::USMALLINT"),
+        ("uint", "4000000000::UINTEGER"),
+        ("ulong", "18000000000000000000::UBIGINT"),
+        ("float", "1.5::FLOAT"),
+        ("double", "2.25::DOUBLE"),
+        ("decimal", "12345.6789::DECIMAL(38,18)"),
+        ("int128", "(-5)::HUGEINT"),
+        ("uint128", "5::UHUGEINT"),
+        ("biginteger", "170141183460469231731687303715884105727::HUGEINT"),
+        ("guid", "'6ba7b810-9dad-11d1-80b4-00c04fd430c8'::UUID"),
+        ("dateonly", "DATE '2024-02-29'"),
+        ("timeonly", "TIME '13:45:30.5'"),
+        ("duckdbdateonly", "DATE '2024-02-29'"),
+        ("duckdbtimeonly", "TIME '13:45:30.5'"),
+        ("datetime", "TIMESTAMP '2024-02-29 13:45:30.5'"),
+        ("datetimeoffset", "TIMESTAMPTZ '2024-02-29 13:45:30.5+00'"),
+        ("timespan", "INTERVAL '90 minutes'"),
+    ];
+
+    // An argument and a column of the type. Under Native AOT the column needs native code that only reflection asks for.
+    [Test]
+    [MethodDataSource(nameof(ValueTypes))]
+    public async Task ArgumentAndColumn(string type, string literal)
+    {
+        await Assert.That(Scalar($"SELECT value IS NOT DISTINCT FROM {literal} FROM arg_{type}({literal})")).IsEqualTo(true);
+    }
+
+    // The same for the nullable type, given and NULL, where the argument needs such code too.
+    [Test]
+    [MethodDataSource(nameof(ValueTypes))]
+    public async Task NullableArgument(string type, string literal)
+    {
+        await Assert.That(Scalar($"SELECT value IS NOT DISTINCT FROM {literal} FROM nullable_arg_{type}({literal})")).IsEqualTo(true);
+        await Assert.That(Scalar($"SELECT value IS NULL FROM nullable_arg_{type}(NULL)")).IsEqualTo(true);
+    }
+
     [Test]
     public async Task NamedArguments()
     {

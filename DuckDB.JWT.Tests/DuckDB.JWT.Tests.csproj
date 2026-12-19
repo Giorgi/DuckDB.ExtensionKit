@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- The framework that the JWT extension was published for; the tests themselves always run on net10.0. -->
+    <JwtFramework Condition="'$(JwtFramework)' == ''">net10.0</JwtFramework>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,29 +17,18 @@
     <PackageReference Include="TUnit.Assertions" Version="1.7.0" />
   </ItemGroup>
 
+  <!-- For InstalledExtensionTests. -->
   <ItemGroup>
-    <None Include="..\DuckDB.JWT\bin\Release\net10.0\win-x64\publish\jwt.duckdb_extension" Condition="Exists('..\DuckDB.JWT\bin\Release\net10.0\win-x64\publish\jwt.duckdb_extension')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>extensions\jwt.duckdb_extension</Link>
-    </None>
-    <None Include="..\DuckDB.JWT\bin\Release\net10.0\win-arm64\publish\jwt.duckdb_extension" Condition="Exists('..\DuckDB.JWT\bin\Release\net10.0\win-arm64\publish\jwt.duckdb_extension')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>extensions\jwt.duckdb_extension</Link>
-    </None>
-    <None Include="..\DuckDB.JWT\bin\Release\net10.0\linux-x64\publish\jwt.duckdb_extension" Condition="Exists('..\DuckDB.JWT\bin\Release\net10.0\linux-x64\publish\jwt.duckdb_extension')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>extensions\jwt.duckdb_extension</Link>
-    </None>
-    <None Include="..\DuckDB.JWT\bin\Release\net10.0\linux-arm64\publish\jwt.duckdb_extension" Condition="Exists('..\DuckDB.JWT\bin\Release\net10.0\linux-arm64\publish\jwt.duckdb_extension')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>extensions\jwt.duckdb_extension</Link>
-    </None>
-    <None Include="..\DuckDB.JWT\bin\Release\net10.0\osx-x64\publish\jwt.duckdb_extension" Condition="Exists('..\DuckDB.JWT\bin\Release\net10.0\osx-x64\publish\jwt.duckdb_extension')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Link>extensions\jwt.duckdb_extension</Link>
-    </None>
-    <None Include="..\DuckDB.JWT\bin\Release\net10.0\osx-arm64\publish\jwt.duckdb_extension" Condition="Exists('..\DuckDB.JWT\bin\Release\net10.0\osx-arm64\publish\jwt.duckdb_extension')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    <AssemblyMetadata Include="JwtFramework" Value="$(JwtFramework)" />
+    <AssemblyMetadata Include="JwtRuntimeIdentifier" Value="$(NETCoreSdkPortableRuntimeIdentifier)" />
+    <AssemblyMetadata Include="JwtReleaseDirectory" Value="$(MSBuildProjectDirectory)/../DuckDB.JWT/bin/Release" />
+  </ItemGroup>
+
+  <!-- The extension published for the platform of this SDK, on which the tests run. Always copied: by date, the
+       extension of the framework tested before could be the newer file and stay. -->
+  <ItemGroup>
+    <None Include="..\DuckDB.JWT\bin\Release\$(JwtFramework)\$(NETCoreSdkPortableRuntimeIdentifier)\publish\jwt.duckdb_extension" Condition="Exists('..\DuckDB.JWT\bin\Release\$(JwtFramework)\$(NETCoreSdkPortableRuntimeIdentifier)\publish\jwt.duckdb_extension')">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <Link>extensions\jwt.duckdb_extension</Link>
     </None>
   </ItemGroup>

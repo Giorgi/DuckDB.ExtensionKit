@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- Tests run against net10.0 unless told otherwise: -p:TestExtensionFramework=net11.0, for this project and for
+         DuckDB.ExtensionKit.Tests. Each framework brings its own Native AOT compiler. -->
+    <TestExtensionFramework Condition="'$(TestExtensionFramework)' == ''">net10.0</TestExtensionFramework>
+    <TargetFramework>$(TestExtensionFramework)</TargetFramework>
     <RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64</RuntimeIdentifiers>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
