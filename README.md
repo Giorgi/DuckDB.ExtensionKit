@@ -52,10 +52,10 @@ The package holds the source generator, so no analyzer reference is needed. Thes
 
 | Property | Default | Meaning |
 |----------|---------|---------|
-| `ExtensionName` | the assembly name, in lower case | The name used in `LOAD` and in the entry point `<name>_init_c_api` |
+| `ExtensionName` | the assembly name, in lower case, with `_` for `.` and `-` | The name used in `LOAD` and in the entry point `<name>_init_c_api`. It cannot contain a dot |
 | `ExtensionVersion` | `v0.0.1` | The version written into the extension's metadata |
 | `DuckDBVersion` | `v1.2.0` | The lowest DuckDB version whose C API the extension needs (with `C_STRUCT_UNSTABLE`, the exact DuckDB version) |
-| `AbiType` | `C_STRUCT` | `C_STRUCT`, or `C_STRUCT_UNSTABLE` for the [unstable API](#unstable-api) |
+| `AbiType` | `C_STRUCT` | `C_STRUCT`, or `C_STRUCT_UNSTABLE` for the [unstable API](#unstable-api), which is the same as setting `UseUnstableApi` |
 
 ### 2. Define your extension
 

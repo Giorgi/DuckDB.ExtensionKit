@@ -10,22 +10,30 @@
   -->
 
   <!-- The unstable C API: the extension is tied to the exact DuckDB version it names in DuckDBVersion. -->
+  <PropertyGroup>
+    <UseUnstableApi Condition="'$(AbiType)' == 'C_STRUCT_UNSTABLE'">true</UseUnstableApi>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(UseUnstableApi)' == 'true'">
     <AbiType Condition="'$(AbiType)' == ''">C_STRUCT_UNSTABLE</AbiType>
     <NoWarn>$(NoWarn);DUCKDBExtensionKit001</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup>
-    <ExtensionName Condition="'$(ExtensionName)' == ''">$(AssemblyName.ToLowerInvariant())</ExtensionName>
+    <!-- No dots: DuckDB takes the file name up to the first dot as the name of the entry point. -->
+    <ExtensionName Condition="'$(ExtensionName)' == ''">$(AssemblyName.ToLowerInvariant().Replace('.', '_').Replace('-', '_'))</ExtensionName>
     <ExtensionVersion Condition="'$(ExtensionVersion)' == ''">v0.0.1</ExtensionVersion>
     <!-- For the C_STRUCT ABI this is the lowest DuckDB version whose C API the extension needs. -->
     <DuckDBVersion Condition="'$(DuckDBVersion)' == '' and '$(UseUnstableApi)' != 'true'">v1.2.0</DuckDBVersion>
     <AbiType Condition="'$(AbiType)' == ''">C_STRUCT</AbiType>
   </PropertyGroup>
 
+  <Target Name="_CheckDuckDBExtensionName" BeforeTargets="CoreCompile" Condition="$(ExtensionName.Contains('.'))">
+    <Error Text="ExtensionName '$(ExtensionName)' must not contain a dot: DuckDB looks for an entry point named after the part before it, so the extension would not load." />
+  </Target>
+
   <Target Name="_CheckDuckDBExtensionVersion" BeforeTargets="CoreCompile"
           Condition="'$(UseUnstableApi)' == 'true' and '$(DuckDBVersion)' == ''">
-    <Error Text="With UseUnstableApi, set DuckDBVersion to the exact DuckDB version the extension is for, for example v1.4.3." />
+    <Error Text="With UseUnstableApi or the C_STRUCT_UNSTABLE ABI, set DuckDBVersion to the exact DuckDB version the extension is for, for example v1.4.3." />
   </Target>
 
   <PropertyGroup Condition="'$(DuckDBPlatform)' == ''">
