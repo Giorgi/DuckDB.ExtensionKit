@@ -94,6 +94,15 @@ jobs:
     - name: Run ExtensionKit tests against the .NET 11 extension
       run: dotnet test --project DuckDB.ExtensionKit.Tests/DuckDB.ExtensionKit.Tests.csproj --no-build --verbosity normal
 
+    - name: Build extension for .NET 11 with Native AOT
+      run: dotnet publish DuckDB.JWT/DuckDB.JWT.csproj -c Release -r ${{ matrix.rid }} -p:JwtFramework=net11.0
+
+    - name: Build test project for the .NET 11 extension
+      run: dotnet build DuckDB.JWT.Tests/DuckDB.JWT.Tests.csproj -c Debug -p:JwtFramework=net11.0
+
+    - name: Run tests against the .NET 11 extension
+      run: dotnet test --project DuckDB.JWT.Tests/DuckDB.JWT.Tests.csproj --no-build --verbosity normal
+
     - name: Upload test results
       if: always()
       uses: actions/upload-artifact@v4
@@ -110,4 +119,12 @@ jobs:
       with:
         name: jwt-extension-${{ matrix.rid }}
         path: DuckDB.JWT/bin/Release/net10.0/${{ matrix.rid }}/publish/jwt.duckdb_extension
+        if-no-files-found: error
+
+    - name: Upload .NET 11 extension artifact
+      if: success()
+      uses: actions/upload-artifact@v4
+      with:
+        name: jwt-extension-net11.0-${{ matrix.rid }}
+        path: DuckDB.JWT/bin/Release/net11.0/${{ matrix.rid }}/publish/jwt.duckdb_extension
         if-no-files-found: error
