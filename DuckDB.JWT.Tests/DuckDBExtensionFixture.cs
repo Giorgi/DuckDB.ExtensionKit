@@ -46,7 +46,8 @@ public class DuckDBExtensionFixture : IDisposable
         }
 
         using var command = connection.CreateCommand();
-        command.CommandText = $"INSTALL '{extensionPath}';";
+        // FORCE: a plain INSTALL keeps the extension of an earlier run, which Dispose cannot delete on Windows.
+        command.CommandText = $"FORCE INSTALL '{extensionPath}';";
         command.ExecuteNonQuery();
     }
 

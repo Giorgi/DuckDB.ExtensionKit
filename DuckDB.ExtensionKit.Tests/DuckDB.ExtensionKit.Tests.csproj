@@ -16,6 +16,11 @@
     <PackageReference Include="TUnit.Assertions" Version="1.7.0" />
   </ItemGroup>
 
+  <!-- For ExtensionFrameworkTests. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="TestExtensionFramework" Value="$(TestExtensionFramework)" />
+  </ItemGroup>
+
   <!-- Always copied: by date, the extension of the framework tested before could be the newer file and stay. -->
   <ItemGroup>
     <None Include="..\DuckDB.ExtensionKit.TestExtension\bin\Release\$(TestExtensionFramework)\win-x64\publish\ektest.duckdb_extension" Condition="Exists('..\DuckDB.ExtensionKit.TestExtension\bin\Release\$(TestExtensionFramework)\win-x64\publish\ektest.duckdb_extension')">

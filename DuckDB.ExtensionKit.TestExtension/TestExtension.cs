@@ -16,6 +16,9 @@ public static partial class TestExtension
 {
     private static void RegisterFunctions(DuckDBConnection connection)
     {
+        // The version of .NET that the extension was built with: Native AOT compiles the runtime into it.
+        connection.RegisterScalarFunction<string>("dotnet_version", () => Environment.Version.ToString());
+
         RegisterEchoFunctions(connection);
         RegisterNullHandlingFunctions(connection);
         RegisterTableFunctions(connection);

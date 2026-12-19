@@ -11,8 +11,10 @@ public static class TableFunctionHighLevelExtensions
     /// <summary>
     /// Makes the Native AOT compiler generate the code that the typed table functions ask for through reflection:
     /// TypedTableFunctions calls MakeGenericMethod on <see cref="IDuckDBValueReader.GetValue{T}"/> for a nullable
-    /// argument, and on VectorDataWriterBase.WriteValue for a column. Every value type that can be an argument or a
-    /// column is listed here; reference types share code and need no entry.
+    /// argument, and on VectorDataWriterBase.WriteValue for a column. The value types that TypeExtensions maps to a
+    /// DuckDB type by name are listed here; reference types share code and need no entry. A value type that it maps
+    /// to a LIST because it is an IList, such as ImmutableArray&lt;int&gt;, is not listed: a column of it registers,
+    /// and fails under Native AOT when it is queried. Use List&lt;T&gt; for such a column.
     /// </summary>
     static TableFunctionHighLevelExtensions()
     {
