@@ -1,7 +1,6 @@
 using DuckDB.NET.Data.DataChunk.Writer;
 using DuckDB.NET.Data.Functions;
 using DuckDB.ExtensionKit.Native;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Numerics;
 
@@ -10,55 +9,48 @@ namespace DuckDB.ExtensionKit.TableFunctions;
 public static class TableFunctionHighLevelExtensions
 {
     /// <summary>
-    /// Ensures AOT compiler generates native code for WriteValue&lt;T&gt; and GetValue&lt;T&gt;
-    /// for all DuckDB-supported value types. MakeGenericMethod requires pre-compiled
-    /// instantiations under Native AOT. Calls go through the interfaces so the compiler
-    /// emits code for all implementations.
+    /// Makes the Native AOT compiler generate the code that the typed table functions ask for through reflection:
+    /// TypedTableFunctions calls MakeGenericMethod on <see cref="IDuckDBValueReader.GetValue{T}"/> for a nullable
+    /// argument, and on VectorDataWriterBase.WriteValue for a column. Every value type that can be an argument or a
+    /// column is listed here; reference types share code and need no entry.
     /// </summary>
-    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Pre-generating AOT code for all supported DuckDB value types")]
     static TableFunctionHighLevelExtensions()
     {
-        IDuckDBDataWriter w = new NoOpDataWriter();
-        w.WriteValue<bool>(false, 0);
-        w.WriteValue<sbyte>(0, 0);
-        w.WriteValue<byte>(0, 0);
-        w.WriteValue<short>(0, 0);
-        w.WriteValue<ushort>(0, 0);
-        w.WriteValue<int>(0, 0);
-        w.WriteValue<uint>(0, 0);
-        w.WriteValue<long>(0, 0);
-        w.WriteValue<ulong>(0, 0);
-        w.WriteValue<float>(0, 0);
-        w.WriteValue<double>(0, 0);
-        w.WriteValue<decimal>(0, 0);
-        w.WriteValue<DateTime>(default, 0);
-        w.WriteValue<DateOnly>(default, 0);
-        w.WriteValue<TimeOnly>(default, 0);
-        w.WriteValue<DateTimeOffset>(default, 0);
-        w.WriteValue<TimeSpan>(TimeSpan.Zero, 0);
-        w.WriteValue<Guid>(Guid.Empty, 0);
-        w.WriteValue<BigInteger>(default, 0);
+        KeepNativeCode<bool>();
+        KeepNativeCode<sbyte>();
+        KeepNativeCode<byte>();
+        KeepNativeCode<short>();
+        KeepNativeCode<ushort>();
+        KeepNativeCode<int>();
+        KeepNativeCode<uint>();
+        KeepNativeCode<long>();
+        KeepNativeCode<ulong>();
+        KeepNativeCode<float>();
+        KeepNativeCode<double>();
+        KeepNativeCode<decimal>();
+        KeepNativeCode<Int128>();
+        KeepNativeCode<UInt128>();
+        KeepNativeCode<BigInteger>();
+        KeepNativeCode<DateTime>();
+        KeepNativeCode<DateOnly>();
+        KeepNativeCode<TimeOnly>();
+        KeepNativeCode<DateTimeOffset>();
+        KeepNativeCode<TimeSpan>();
+        KeepNativeCode<Guid>();
+        KeepNativeCode<DuckDBDateOnly>();
+        KeepNativeCode<DuckDBTimeOnly>();
+    }
 
-        IDuckDBValueReader r = new NoOpValueReader();
-        _ = r.GetValue<bool>();
-        _ = r.GetValue<sbyte>();
-        _ = r.GetValue<byte>();
-        _ = r.GetValue<short>();
-        _ = r.GetValue<ushort>();
-        _ = r.GetValue<int>();
-        _ = r.GetValue<uint>();
-        _ = r.GetValue<long>();
-        _ = r.GetValue<ulong>();
-        _ = r.GetValue<float>();
-        _ = r.GetValue<double>();
-        _ = r.GetValue<decimal>();
-        _ = r.GetValue<DateTime>();
-        _ = r.GetValue<DateOnly>();
-        _ = r.GetValue<TimeOnly>();
-        _ = r.GetValue<DateTimeOffset>();
-        _ = r.GetValue<TimeSpan>();
-        _ = r.GetValue<Guid>();
-        _ = r.GetValue<BigInteger>();
+    // An expression tree refers to the method it calls by its metadata token, and for that the compiler must make
+    // exactly this instantiation available to reflection. An ordinary call does not promise it: through an interface
+    // it did so in .NET 10 only as a side effect, and no longer does in .NET 11.
+    private static void KeepNativeCode<T>() where T : struct
+    {
+        Keep<Func<IDuckDBValueReader, T>>(reader => reader.GetValue<T>());
+        Keep<Action<VectorDataWriterBase>>(writer => writer.WriteValue(default(T), 0));
+        Keep<Action<VectorDataWriterBase>>(writer => writer.WriteValue(default(T?), 0));
+
+        static void Keep<TCall>(Expression<TCall> call) { }
     }
 
     // The typed functions themselves are DuckDB.NET's (external/DuckDB.NET/DuckDB.NET.Data/Functions/TypedTableFunctions.cs),
@@ -94,17 +86,5 @@ public static class TableFunctionHighLevelExtensions
             Func<T1, T2, T3, T4, IEnumerable<TData>> dataFunc,
             Expression<Func<TData, TProjection>> projection)
             => TypedTableFunctions.Register(connection.NativeConnection, name, dataFunc, projection);
-    }
-
-    private sealed class NoOpDataWriter : IDuckDBDataWriter
-    {
-        public void WriteNull(ulong rowIndex) { }
-        public void WriteValue<T>(T value, ulong rowIndex) { }
-    }
-
-    private sealed class NoOpValueReader : IDuckDBValueReader
-    {
-        public bool IsNull() => true;
-        public T GetValue<T>() => default!;
     }
 }

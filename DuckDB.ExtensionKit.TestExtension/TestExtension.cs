@@ -19,6 +19,7 @@ public static partial class TestExtension
         RegisterEchoFunctions(connection);
         RegisterNullHandlingFunctions(connection);
         RegisterTableFunctions(connection);
+        RegisterNullableArgumentFunctions(connection);
     }
 
     // echo_<type>(x) returns x: a value read as the .NET type and written back as it.
@@ -139,5 +140,34 @@ public static partial class TestExtension
                 writers[1].WriteValue(n, rowIndex);
             },
             DuckDBType.Varchar, DuckDBType.Integer);
+    }
+
+    // nullable_arg_<type>(x) has one row with x: a nullable argument of a table function. The shared code reads it
+    // through a GetValue<T> found by reflection, whose native code ExtensionKit has to keep for every type.
+    private static void RegisterNullableArgumentFunctions(DuckDBConnection connection)
+    {
+        connection.RegisterTableFunction("nullable_arg_bool", (bool? v) => new[] { v }, (bool? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_sbyte", (sbyte? v) => new[] { v }, (sbyte? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_short", (short? v) => new[] { v }, (short? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_int", (int? v) => new[] { v }, (int? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_long", (long? v) => new[] { v }, (long? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_byte", (byte? v) => new[] { v }, (byte? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_ushort", (ushort? v) => new[] { v }, (ushort? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_uint", (uint? v) => new[] { v }, (uint? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_ulong", (ulong? v) => new[] { v }, (ulong? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_float", (float? v) => new[] { v }, (float? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_double", (double? v) => new[] { v }, (double? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_decimal", (decimal? v) => new[] { v }, (decimal? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_int128", (Int128? v) => new[] { v }, (Int128? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_uint128", (UInt128? v) => new[] { v }, (UInt128? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_biginteger", (BigInteger? v) => new[] { v }, (BigInteger? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_guid", (Guid? v) => new[] { v }, (Guid? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_dateonly", (DateOnly? v) => new[] { v }, (DateOnly? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_timeonly", (TimeOnly? v) => new[] { v }, (TimeOnly? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_duckdbdateonly", (DuckDBDateOnly? v) => new[] { v }, (DuckDBDateOnly? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_duckdbtimeonly", (DuckDBTimeOnly? v) => new[] { v }, (DuckDBTimeOnly? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_datetime", (DateTime? v) => new[] { v }, (DateTime? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_datetimeoffset", (DateTimeOffset? v) => new[] { v }, (DateTimeOffset? v) => new { value = v });
+        connection.RegisterTableFunction("nullable_arg_timespan", (TimeSpan? v) => new[] { v }, (TimeSpan? v) => new { value = v });
     }
 }

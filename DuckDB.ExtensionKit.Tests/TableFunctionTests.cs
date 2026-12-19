@@ -91,6 +91,38 @@ public class TableFunctionTests(ExtensionFixture fixture) : ExtensionTestBase(fi
         await Assert.That(Scalar($"SELECT value FROM instant_of({literal})")).IsEqualTo(expected);
     }
 
+    // An argument of a nullable value type, given and NULL. Under Native AOT each type needs native code that only
+    // reflection asks for.
+    [Test]
+    [Arguments("nullable_arg_bool", "true")]
+    [Arguments("nullable_arg_sbyte", "(-5)::TINYINT")]
+    [Arguments("nullable_arg_short", "(-300)::SMALLINT")]
+    [Arguments("nullable_arg_int", "(-70000)::INTEGER")]
+    [Arguments("nullable_arg_long", "(-5000000000)::BIGINT")]
+    [Arguments("nullable_arg_byte", "200::UTINYINT")]
+    [Arguments("nullable_arg_ushort", "60000::USMALLINT")]
+    [Arguments("nullable_arg_uint", "4000000000::UINTEGER")]
+    [Arguments("nullable_arg_ulong", "18000000000000000000::UBIGINT")]
+    [Arguments("nullable_arg_float", "1.5::FLOAT")]
+    [Arguments("nullable_arg_double", "2.25::DOUBLE")]
+    [Arguments("nullable_arg_decimal", "12345.6789::DECIMAL(38,18)")]
+    [Arguments("nullable_arg_int128", "(-5)::HUGEINT")]
+    [Arguments("nullable_arg_uint128", "5::UHUGEINT")]
+    [Arguments("nullable_arg_biginteger", "170141183460469231731687303715884105727::HUGEINT")]
+    [Arguments("nullable_arg_guid", "'6ba7b810-9dad-11d1-80b4-00c04fd430c8'::UUID")]
+    [Arguments("nullable_arg_dateonly", "DATE '2024-02-29'")]
+    [Arguments("nullable_arg_timeonly", "TIME '13:45:30.5'")]
+    [Arguments("nullable_arg_duckdbdateonly", "DATE '2024-02-29'")]
+    [Arguments("nullable_arg_duckdbtimeonly", "TIME '13:45:30.5'")]
+    [Arguments("nullable_arg_datetime", "TIMESTAMP '2024-02-29 13:45:30.5'")]
+    [Arguments("nullable_arg_datetimeoffset", "TIMESTAMPTZ '2024-02-29 13:45:30.5+00'")]
+    [Arguments("nullable_arg_timespan", "INTERVAL '90 minutes'")]
+    public async Task NullableArgument(string function, string literal)
+    {
+        await Assert.That(Scalar($"SELECT value IS NOT DISTINCT FROM {literal} FROM {function}({literal})")).IsEqualTo(true);
+        await Assert.That(Scalar($"SELECT value IS NULL FROM {function}(NULL)")).IsEqualTo(true);
+    }
+
     [Test]
     public async Task NamedArguments()
     {
