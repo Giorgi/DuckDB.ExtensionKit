@@ -1,6 +1,5 @@
 using DuckDB.NET.Data;
 using System.Reflection;
-using System.Runtime.InteropServices;
 
 namespace DuckDB.JWT.Tests;
 
@@ -16,7 +15,7 @@ public class InstalledExtensionTests(DuckDBExtensionFixture fixture) : IDisposab
     public async Task LoadedExtensionIsThePublishedOne()
     {
         var framework = Environment.GetEnvironmentVariable("EXPECTED_EXTENSION_FRAMEWORK") ?? Metadata("JwtFramework");
-        var publishedPath = Path.Combine(Metadata("JwtReleaseDirectory"), framework, RuntimeId(), "publish", "jwt.duckdb_extension");
+        var publishedPath = Path.Combine(Metadata("JwtReleaseDirectory"), framework, Metadata("JwtRuntimeIdentifier"), "publish", "jwt.duckdb_extension");
 
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT install_path FROM duckdb_extensions() WHERE extension_name = 'jwt' AND loaded";
@@ -29,12 +28,6 @@ public class InstalledExtensionTests(DuckDBExtensionFixture fixture) : IDisposab
 
     private static string Metadata(string key) => typeof(InstalledExtensionTests).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == key).Value!;
-
-    private static string RuntimeId()
-    {
-        var os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
-        return $"{os}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
-    }
 
     public void Dispose() => connection.Dispose();
 }
