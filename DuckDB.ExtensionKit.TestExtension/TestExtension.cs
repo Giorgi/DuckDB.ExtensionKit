@@ -22,7 +22,7 @@ public static partial class TestExtension
         RegisterEchoFunctions(connection);
         RegisterNullHandlingFunctions(connection);
         RegisterTableFunctions(connection);
-        RegisterArgumentFunctions(connection);
+        RegisterValueTypeFunctions(connection);
     }
 
     // echo_<type>(x) returns x: a value read as the .NET type and written back as it.
@@ -145,34 +145,34 @@ public static partial class TestExtension
             DuckDBType.Varchar, DuckDBType.Integer);
     }
 
-    // arg_<type>(x) and nullable_arg_<type>(x) have one row with x: an argument and a column of the type, and of the
-    // nullable type. The shared code finds GetValue<T> for a nullable argument and WriteValue<T> for a column by
-    // reflection, and ExtensionKit has to keep the native code of each for every type.
-    private static void RegisterArgumentFunctions(DuckDBConnection connection)
+    // column_<type>() has one row with a fixed value, and nullable_arg_<type>(x) one row with x. The shared code finds
+    // GetValue<T> for a nullable argument by reflection, and ExtensionKit has to keep its native code for every type.
+    // column_<type> takes no argument on purpose: reading one calls GetValue<T>, which on .NET 10 keeps that code too.
+    private static void RegisterValueTypeFunctions(DuckDBConnection connection)
     {
-        connection.RegisterTableFunction("arg_bool", (bool v) => new[] { v }, (bool v) => new { value = v });
-        connection.RegisterTableFunction("arg_sbyte", (sbyte v) => new[] { v }, (sbyte v) => new { value = v });
-        connection.RegisterTableFunction("arg_short", (short v) => new[] { v }, (short v) => new { value = v });
-        connection.RegisterTableFunction("arg_int", (int v) => new[] { v }, (int v) => new { value = v });
-        connection.RegisterTableFunction("arg_long", (long v) => new[] { v }, (long v) => new { value = v });
-        connection.RegisterTableFunction("arg_byte", (byte v) => new[] { v }, (byte v) => new { value = v });
-        connection.RegisterTableFunction("arg_ushort", (ushort v) => new[] { v }, (ushort v) => new { value = v });
-        connection.RegisterTableFunction("arg_uint", (uint v) => new[] { v }, (uint v) => new { value = v });
-        connection.RegisterTableFunction("arg_ulong", (ulong v) => new[] { v }, (ulong v) => new { value = v });
-        connection.RegisterTableFunction("arg_float", (float v) => new[] { v }, (float v) => new { value = v });
-        connection.RegisterTableFunction("arg_double", (double v) => new[] { v }, (double v) => new { value = v });
-        connection.RegisterTableFunction("arg_decimal", (decimal v) => new[] { v }, (decimal v) => new { value = v });
-        connection.RegisterTableFunction("arg_int128", (Int128 v) => new[] { v }, (Int128 v) => new { value = v });
-        connection.RegisterTableFunction("arg_uint128", (UInt128 v) => new[] { v }, (UInt128 v) => new { value = v });
-        connection.RegisterTableFunction("arg_biginteger", (BigInteger v) => new[] { v }, (BigInteger v) => new { value = v });
-        connection.RegisterTableFunction("arg_guid", (Guid v) => new[] { v }, (Guid v) => new { value = v });
-        connection.RegisterTableFunction("arg_dateonly", (DateOnly v) => new[] { v }, (DateOnly v) => new { value = v });
-        connection.RegisterTableFunction("arg_timeonly", (TimeOnly v) => new[] { v }, (TimeOnly v) => new { value = v });
-        connection.RegisterTableFunction("arg_duckdbdateonly", (DuckDBDateOnly v) => new[] { v }, (DuckDBDateOnly v) => new { value = v });
-        connection.RegisterTableFunction("arg_duckdbtimeonly", (DuckDBTimeOnly v) => new[] { v }, (DuckDBTimeOnly v) => new { value = v });
-        connection.RegisterTableFunction("arg_datetime", (DateTime v) => new[] { v }, (DateTime v) => new { value = v });
-        connection.RegisterTableFunction("arg_datetimeoffset", (DateTimeOffset v) => new[] { v }, (DateTimeOffset v) => new { value = v });
-        connection.RegisterTableFunction("arg_timespan", (TimeSpan v) => new[] { v }, (TimeSpan v) => new { value = v });
+        connection.RegisterTableFunction("column_bool", () => new bool[] { true }, (bool v) => new { value = v });
+        connection.RegisterTableFunction("column_sbyte", () => new sbyte[] { -5 }, (sbyte v) => new { value = v });
+        connection.RegisterTableFunction("column_short", () => new short[] { -300 }, (short v) => new { value = v });
+        connection.RegisterTableFunction("column_int", () => new int[] { -70000 }, (int v) => new { value = v });
+        connection.RegisterTableFunction("column_long", () => new long[] { -5000000000 }, (long v) => new { value = v });
+        connection.RegisterTableFunction("column_byte", () => new byte[] { 200 }, (byte v) => new { value = v });
+        connection.RegisterTableFunction("column_ushort", () => new ushort[] { 60000 }, (ushort v) => new { value = v });
+        connection.RegisterTableFunction("column_uint", () => new uint[] { 4000000000 }, (uint v) => new { value = v });
+        connection.RegisterTableFunction("column_ulong", () => new ulong[] { 18000000000000000000 }, (ulong v) => new { value = v });
+        connection.RegisterTableFunction("column_float", () => new float[] { 1.5f }, (float v) => new { value = v });
+        connection.RegisterTableFunction("column_double", () => new double[] { 2.25 }, (double v) => new { value = v });
+        connection.RegisterTableFunction("column_decimal", () => new decimal[] { 12345.6789m }, (decimal v) => new { value = v });
+        connection.RegisterTableFunction("column_int128", () => new Int128[] { -5 }, (Int128 v) => new { value = v });
+        connection.RegisterTableFunction("column_uint128", () => new UInt128[] { 5 }, (UInt128 v) => new { value = v });
+        connection.RegisterTableFunction("column_biginteger", () => new BigInteger[] { (BigInteger)Int128.MaxValue }, (BigInteger v) => new { value = v });
+        connection.RegisterTableFunction("column_guid", () => new Guid[] { new Guid("6ba7b810-9dad-11d1-80b4-00c04fd430c8") }, (Guid v) => new { value = v });
+        connection.RegisterTableFunction("column_dateonly", () => new DateOnly[] { new DateOnly(2024, 2, 29) }, (DateOnly v) => new { value = v });
+        connection.RegisterTableFunction("column_timeonly", () => new TimeOnly[] { new TimeOnly(13, 45, 30, 500) }, (TimeOnly v) => new { value = v });
+        connection.RegisterTableFunction("column_duckdbdateonly", () => new DuckDBDateOnly[] { (DuckDBDateOnly)new DateOnly(2024, 2, 29) }, (DuckDBDateOnly v) => new { value = v });
+        connection.RegisterTableFunction("column_duckdbtimeonly", () => new DuckDBTimeOnly[] { (DuckDBTimeOnly)new TimeOnly(13, 45, 30, 500) }, (DuckDBTimeOnly v) => new { value = v });
+        connection.RegisterTableFunction("column_datetime", () => new DateTime[] { new DateTime(2024, 2, 29, 13, 45, 30, 500) }, (DateTime v) => new { value = v });
+        connection.RegisterTableFunction("column_datetimeoffset", () => new DateTimeOffset[] { new DateTimeOffset(2024, 2, 29, 13, 45, 30, 500, TimeSpan.Zero) }, (DateTimeOffset v) => new { value = v });
+        connection.RegisterTableFunction("column_timespan", () => new TimeSpan[] { TimeSpan.FromMinutes(90) }, (TimeSpan v) => new { value = v });
 
         connection.RegisterTableFunction("nullable_arg_bool", (bool? v) => new[] { v }, (bool? v) => new { value = v });
         connection.RegisterTableFunction("nullable_arg_sbyte", (sbyte? v) => new[] { v }, (sbyte? v) => new { value = v });

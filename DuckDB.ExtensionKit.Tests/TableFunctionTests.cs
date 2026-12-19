@@ -91,7 +91,7 @@ public class TableFunctionTests(ExtensionFixture fixture) : ExtensionTestBase(fi
         await Assert.That(Scalar($"SELECT value FROM instant_of({literal})")).IsEqualTo(expected);
     }
 
-    // A value of every value type that an argument or a column can have.
+    // A value of every value type that an argument or a column can have. column_<type> in the test extension returns it.
     public static IEnumerable<(string Type, string Literal)> ValueTypes() =>
     [
         ("bool", "true"),
@@ -119,15 +119,17 @@ public class TableFunctionTests(ExtensionFixture fixture) : ExtensionTestBase(fi
         ("timespan", "INTERVAL '90 minutes'"),
     ];
 
-    // An argument and a column of the type. Under Native AOT the column needs native code that only reflection asks for.
+    // A column of the type. ExtensionKit also keeps the native code that writes it, but as a precaution: the column
+    // works without that.
     [Test]
     [MethodDataSource(nameof(ValueTypes))]
-    public async Task ArgumentAndColumn(string type, string literal)
+    public async Task Column(string type, string literal)
     {
-        await Assert.That(Scalar($"SELECT value IS NOT DISTINCT FROM {literal} FROM arg_{type}({literal})")).IsEqualTo(true);
+        await Assert.That(Scalar($"SELECT value IS NOT DISTINCT FROM {literal} FROM column_{type}()")).IsEqualTo(true);
     }
 
-    // The same for the nullable type, given and NULL, where the argument needs such code too.
+    // An argument of the nullable type, given and NULL. Under Native AOT it fails if ExtensionKit does not keep the
+    // native code that reads it, which only reflection asks for.
     [Test]
     [MethodDataSource(nameof(ValueTypes))]
     public async Task NullableArgument(string type, string literal)

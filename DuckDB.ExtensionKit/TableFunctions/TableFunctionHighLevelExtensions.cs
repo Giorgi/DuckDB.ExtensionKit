@@ -49,6 +49,7 @@ public static class TableFunctionHighLevelExtensions
     private static void KeepNativeCode<T>() where T : struct
     {
         Keep<Func<IDuckDBValueReader, T>>(reader => reader.GetValue<T>());
+        // A precaution: columns work without these two today, but nothing promises it.
         Keep<Action<VectorDataWriterBase>>(writer => writer.WriteValue(default(T), 0));
         Keep<Action<VectorDataWriterBase>>(writer => writer.WriteValue(default(T?), 0));
 
