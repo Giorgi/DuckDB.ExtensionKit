@@ -1,4 +1,5 @@
-<Project>
+<!-- TreatAsLocalProperty: so that the corrections below also apply to values given on the command line (-p:). -->
+<Project TreatAsLocalProperty="ExtensionName;DuckDBVersion">
 
   <!--
     Imported into every project that references the DuckDB.ExtensionKit package (NuGet imports build/<PackageId>.targets
@@ -21,9 +22,13 @@
   <PropertyGroup>
     <!-- No dots: DuckDB takes the file name up to the first dot as the name of the entry point. -->
     <ExtensionName Condition="'$(ExtensionName)' == ''">$(AssemblyName.ToLowerInvariant().Replace('.', '_').Replace('-', '_'))</ExtensionName>
+    <!-- DuckDB lower-cases the file name to find the entry point. -->
+    <ExtensionName>$(ExtensionName.ToLowerInvariant())</ExtensionName>
     <ExtensionVersion Condition="'$(ExtensionVersion)' == ''">v0.0.1</ExtensionVersion>
     <!-- For the C_STRUCT ABI this is the lowest DuckDB version whose C API the extension needs. -->
     <DuckDBVersion Condition="'$(DuckDBVersion)' == '' and '$(UseUnstableApi)' != 'true'">v1.2.0</DuckDBVersion>
+    <!-- 1.2.0 means v1.2.0, the form DuckDB reads. A commit hash, which names a development build, stays as it is. -->
+    <DuckDBVersion Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(DuckDBVersion)', '^[0-9]+\.'))">v$(DuckDBVersion)</DuckDBVersion>
     <AbiType Condition="'$(AbiType)' == ''">C_STRUCT</AbiType>
   </PropertyGroup>
 
@@ -34,6 +39,11 @@
   <Target Name="_CheckDuckDBExtensionVersion" BeforeTargets="CoreCompile"
           Condition="'$(UseUnstableApi)' == 'true' and '$(DuckDBVersion)' == ''">
     <Error Text="With UseUnstableApi or the C_STRUCT_UNSTABLE ABI, set DuckDBVersion to the exact DuckDB version the extension is for, for example v1.4.3." />
+  </Target>
+
+  <Target Name="_CheckDuckDBExtensionAbi" BeforeTargets="CoreCompile"
+          Condition="'$(UseUnstableApi)' == 'true' and '$(AbiType)' != 'C_STRUCT_UNSTABLE'">
+    <Error Text="UseUnstableApi needs the C_STRUCT_UNSTABLE ABI, but AbiType is '$(AbiType)'. Remove AbiType, or turn off UseUnstableApi." />
   </Target>
 
   <PropertyGroup Condition="'$(DuckDBPlatform)' == ''">
@@ -121,7 +131,8 @@
       <_DuckDBNativeLibraryExtension Condition="$(RuntimeIdentifier.StartsWith('win'))">.dll</_DuckDBNativeLibraryExtension>
       <_DuckDBNativeLibraryExtension Condition="$(RuntimeIdentifier.StartsWith('linux'))">.so</_DuckDBNativeLibraryExtension>
       <_DuckDBNativeLibraryExtension Condition="$(RuntimeIdentifier.StartsWith('osx'))">.dylib</_DuckDBNativeLibraryExtension>
-      <_DuckDBNativeLibrary>$([System.IO.Path]::Combine('$(PublishDir)', '$(TargetName)$(_DuckDBNativeLibraryExtension)'))</_DuckDBNativeLibrary>
+      <!-- NativeBinaryPrefix is .NET's: "lib" on Linux and macOS from .NET 11 on, and empty otherwise by default. -->
+      <_DuckDBNativeLibrary>$([System.IO.Path]::Combine('$(PublishDir)', '$(NativeBinaryPrefix)$(TargetName)$(_DuckDBNativeLibraryExtension)'))</_DuckDBNativeLibrary>
       <_DuckDBExtensionFile>$([System.IO.Path]::Combine('$(PublishDir)', '$(ExtensionName).duckdb_extension'))</_DuckDBExtensionFile>
     </PropertyGroup>
 
