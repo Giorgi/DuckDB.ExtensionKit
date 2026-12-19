@@ -14,6 +14,7 @@
     <IsAotCompatible>true</IsAotCompatible>
     <VerifyReferenceAotCompatibility>true</VerifyReferenceAotCompatibility>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <!-- An extension for the tests in DuckDB.ExtensionKit.Tests only: it registers a function for every kind of value
@@ -36,20 +37,6 @@
     <NoWarn>$(NoWarn);DUCKDBExtensionKit001</NoWarn>
   </PropertyGroup>
 
-  <PropertyGroup>
-    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'win-x64'">windows_amd64</DuckDBPlatform>
-    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'win-arm64'">windows_arm64</DuckDBPlatform>
-    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'linux-x64'">linux_amd64</DuckDBPlatform>
-    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'linux-arm64'">linux_arm64</DuckDBPlatform>
-    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'osx-x64'">osx_amd64</DuckDBPlatform>
-    <DuckDBPlatform Condition="'$(RuntimeIdentifier)' == 'osx-arm64'">osx_arm64</DuckDBPlatform>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <CompilerVisibleProperty Include="ExtensionName" />
-    <CompilerVisibleProperty Include="DuckDBVersion" />
-  </ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\DuckDB.ExtensionKit\DuckDB.ExtensionKit.csproj" />
     <ProjectReference Include="..\DuckDB.ExtensionKit.Generators\DuckDB.ExtensionKit.Generators.csproj"
@@ -57,25 +44,9 @@
                       ReferenceOutputAssembly="false" />
   </ItemGroup>
 
-  <Target Name="PackageExtension" AfterTargets="Publish" Condition="'$(PublishAot)' == 'true'">
-    <Error Condition="'$(DuckDBPlatform)' == ''" Text="Unknown RuntimeIdentifier: $(RuntimeIdentifier)" />
-
-    <PropertyGroup>
-      <PythonScriptPath>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '..', 'DuckDB.JWT', 'extension-ci-tools', 'scripts', 'append_extension_metadata.py'))</PythonScriptPath>
-
-      <!-- Determine native library extension based on platform -->
-      <NativeLibExtension Condition="$(RuntimeIdentifier.Contains('win'))">.dll</NativeLibExtension>
-      <NativeLibExtension Condition="$(RuntimeIdentifier.Contains('linux'))">.so</NativeLibExtension>
-      <NativeLibExtension Condition="$(RuntimeIdentifier.Contains('osx'))">.dylib</NativeLibExtension>
-
-      <!-- NativeBinaryPrefix is the SDK's: "lib" on Linux and macOS from .NET 11 on, and empty otherwise. -->
-      <InputLibPath>$([System.IO.Path]::Combine('$(PublishDir)', '$(NativeBinaryPrefix)$(AssemblyName)$(NativeLibExtension)'))</InputLibPath>
-      <OutputExtensionPath>$([System.IO.Path]::Combine('$(PublishDir)', '$(ExtensionName).duckdb_extension'))</OutputExtensionPath>
-    </PropertyGroup>
-
-    <Exec Command="python &quot;$(PythonScriptPath)&quot; -l &quot;$(InputLibPath)&quot; -o &quot;$(OutputExtensionPath)&quot; -n $(ExtensionName) -p $(DuckDBPlatform) -dv $(DuckDBVersion) -ev $(ExtensionVersion) --abi-type $(AbiType)" />
-
-    <Message Importance="High" Text="Created $(ExtensionName).duckdb_extension ($(AbiType), $(DuckDBVersion), $(DuckDBPlatform))" />
-  </Target>
+  <!-- What the DuckDB.ExtensionKit package imports into an extension project: the generator's build properties
+       and the step that makes the .duckdb_extension file after a Native AOT publish. -->
+  <Import Project="..\DuckDB.ExtensionKit\build\DuckDB.ExtensionKit.props" />
+  <Import Project="..\DuckDB.ExtensionKit\build\DuckDB.ExtensionKit.targets" />
 
 </Project>
