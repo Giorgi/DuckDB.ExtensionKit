@@ -5,12 +5,13 @@ namespace DuckDB.ExtensionKit.Tests;
 [ClassDataSource<ExtensionFixture>(Shared = SharedType.PerAssembly)]
 public class ExtensionFrameworkTests(ExtensionFixture fixture) : ExtensionTestBase(fixture)
 {
-    // The loaded extension is the one built for the framework that this project was built to test
-    // (-p:TestExtensionFramework), and not one that an earlier run installed.
+    // The loaded extension is the one built for the framework under test, and not one that an earlier run installed.
+    // CI names the framework in EXPECTED_EXTENSION_FRAMEWORK, so that a step that builds this project without
+    // -p:TestExtensionFramework fails; elsewhere it is the one that this project was built with.
     [Test]
     public async Task LoadedExtensionIsBuiltForTheTestedFramework()
     {
-        var expected = typeof(ExtensionFrameworkTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        var expected = Environment.GetEnvironmentVariable("EXPECTED_EXTENSION_FRAMEWORK") ?? typeof(ExtensionFrameworkTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(a => a.Key == "TestExtensionFramework").Value;
 
         var version = Version.Parse((string)Scalar("SELECT dotnet_version()")!);
