@@ -118,8 +118,14 @@
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_AddGeneratorToPackage</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
 
+  <!--
+    The generator is asked without this build's TargetFramework, RuntimeIdentifier and SelfContained, as a project
+    reference does: `dotnet pack -p:TargetFramework=net10.0` or `-r linux-x64` would otherwise send it looking for a
+    net10.0 or RID-specific DLL that the analyzer reference never built.
+  -->
   <Target Name="_AddGeneratorToPackage">
-    <MSBuild Projects="..\DuckDB.ExtensionKit.Generators\DuckDB.ExtensionKit.Generators.csproj" Targets="GetTargetPath">
+    <MSBuild Projects="..\DuckDB.ExtensionKit.Generators\DuckDB.ExtensionKit.Generators.csproj" Targets="GetTargetPath"
+             RemoveProperties="TargetFramework;RuntimeIdentifier;SelfContained">
       <Output TaskParameter="TargetOutputs" ItemName="_GeneratorAssembly" />
     </MSBuild>
     <ItemGroup>
